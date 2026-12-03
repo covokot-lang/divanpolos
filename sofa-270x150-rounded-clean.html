@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Диван 270×150 см — Полоска 2–8 см</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f4f6f9;
+    color: #1e293b;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+  }
+  #toolbar {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 20;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 10px 14px;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+  }
+  .group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .group-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    margin-right: 2px;
+  }
+  button {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #1e293b;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button:hover {
+    background: #e2e8f0;
+  }
+  button.active {
+    background: #162436;
+    color: #ffffff;
+    border-color: #162436;
+  }
+  input[type="range"] {
+    width: 90px;
+    accent-color: #162436;
+    cursor: pointer;
+  }
+  .val-badge {
+    background: #162436;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 6px;
+    min-width: 52px;
+    text-align: center;
+  }
+  #canvas-container {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    position: relative;
+  }
+  .dim-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    background: rgba(22, 36, 54, 0.92);
+    color: #ffffff;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    border: 1px solid rgba(255,255,255,0.15);
+    transition: opacity 0.2s;
+  }
+  .dim-label.green {
+    background: rgba(15, 118, 110, 0.94);
+  }
+  .hidden {
+    display: none !important;
+  }
+  #footer-info {
+    position: fixed;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 15;
+    pointer-events: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    font-size: 12px;
+    color: #475569;
+  }
+  .info-pill {
+    background: rgba(255,255,255,0.9);
+    padding: 6px 12px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+  }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+<div id="toolbar">
+  <div class="group">
+    <span class="group-label">Полоса:</span>
+    <button class="preset-btn active" data-w="2">2 см</button>
+    <button class="preset-btn" data-w="3">3 см</button>
+    <button class="preset-btn" data-w="4">4 см</button>
+    <button class="preset-btn" data-w="5">5 см</button>
+    <button class="preset-btn" data-w="6">6 см</button>
+    <button class="preset-btn" data-w="8">8 см</button>
+    <input type="range" id="stripeSlider" min="2" max="8" step="0.5" value="2">
+    <span class="val-badge" id="stripeVal">2.0 см</span>
+  </div>
+
+  <div class="group">
+    <span class="group-label">Направление:</span>
+    <button id="dirAlong" class="active">Вдоль глубины</button>
+    <button id="dirAcross">Поперёк</button>
+  </div>
+
+  <div class="group">
+    <span class="group-label">Вид:</span>
+    <button id="viewPhoto" class="active">Как на фото</button>
+    <button id="viewTop">Вид сверху</button>
+    <button id="viewFront">Спереди</button>
+    <button id="viewSide">Сбоку</button>
+  </div>
+
+  <div class="group">
+    <button id="toggleDims" class="active">Размеры: ВКЛ</button>
+    <button id="toggleGrid" class="active">Сетка: ВКЛ</button>
+  </div>
+</div>
+
+<div id="canvas-container">
+  <div id="lbl-total-w" class="dim-label">Общая ширина: 270 см (135 полос)</div>
+  <div id="lbl-left-w" class="dim-label">Левый блок: 150 × 100 см</div>
+  <div id="lbl-left-d" class="dim-label green">Глубина левого: 100 см (50 полос)</div>
+  <div id="lbl-right-w" class="dim-label">Правый блок: 120 × 150 см</div>
+  <div id="lbl-right-d" class="dim-label green">Глубина правого: 150 см (75 полос)</div>
+</div>
+
+<div id="footer-info">
+  <div class="info-pill" id="statsText">
+    Масштаб 1:1 • Ширина полоски: <b>2.0 см</b> • На 270 см укладывается <b>135</b> полос
+  </div>
+  <div class="info-pill">
+    Вращение: левая кнопка / палец • Приближение: колёсико / щипок
+  </div>
+</div>
+
+<script>
+(function() {
+  const container = document.getElementById('canvas-container');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xf4f6f9);
+
+  const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.minDistance = 1.6;
+  controls.maxDistance = 10;
+  controls.maxPolarAngle = Math.PI / 2 - 0.02;
+  controls.target.set(0, 0.32, 0);
+
+  // Освещение
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe2e8f0, 0.92);
+  hemiLight.position.set(0, 5, 0);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.68);
+  dirLight.position.set(3.2, 5.5, 4.0);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 2048;
+  dirLight.shadow.mapSize.height = 2048;
+  dirLight.shadow.camera.near = 0.5;
+  dirLight.shadow.camera.far = 15;
+  const d = 2.6;
+  dirLight.shadow.camera.left = -d;
+  dirLight.shadow.camera.right = d;
+  dirLight.shadow.camera.top = d;
+  dirLight.shadow.camera.bottom = -d;
+  dirLight.shadow.bias = -0.0005;
+  scene.add(dirLight);
+
+  const fillLight = new THREE.DirectionalLight(0xf8fafc, 0.35);
+  fillLight.position.set(-4.0, 3.0, -2.5);
+  scene.add(fillLight);
+
+  // Пол и сетка
+  const floorGeo = new THREE.PlaneGeometry(16, 16);
+  const floorMat = new THREE.ShadowMaterial({ opacity: 0.12 });
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const gridHelper = new THREE.GridHelper(8, 80, 0xcbd5e1, 0xe2e8f0);
+  gridHelper.position.y = 0.001;
+  scene.add(gridHelper);
+
+  // Текстура полосатой ткани DUCK (канвас/рогожка)
+  function createFabricTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    // Молочно-белая полоса (левая половина)
+    ctx.fillStyle = '#f5f4ef';
+    ctx.fillRect(0, 0, 256, 512);
+
+    // Тёмно-синяя полоса (правая половина)
+    ctx.fillStyle = '#182638';
+    ctx.fillRect(256, 0, 256, 512);
+
+    // Тонкое переплетение канваса (диагональный рубчик)
+    ctx.fillStyle = 'rgba(0,0,0,0.035)';
+    for (let y = 0; y < 512; y += 4) {
+      ctx.fillRect(0, y, 512, 1);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    for (let x = 0; x < 512; x += 4) {
+      ctx.fillRect(x, 0, 1, 512);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  const fabricTex = createFabricTexture();
+
+  // Материал с мировым трипланарным маппингом без швов и без горизонтальной полоски
+  let stripeWidthMeters = 0.02; // 2 см по умолчанию
+  let stripeDirection = 'along'; // 'along' (вдоль глубины, полосы идут по X) или 'across' (поперёк, полосы по Z)
+
+  const fabricMaterial = new THREE.MeshStandardMaterial({
+    map: fabricTex,
+    roughness: 0.86,
+    metalness: 0.02
+  });
+
+  fabricMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uStripePeriod = { value: stripeWidthMeters * 2.0 };
+    shader.uniforms.uDirection = { value: 0.0 };
+    fabricMaterial.userData.shader = shader;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         varying vec3 vWorldPos;
+         varying vec3 vWorldNorm;`
+      )
+      .replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+         vec4 wp = vec4(transformed, 1.0);
+         #ifdef USE_INSTANCING
+           wp = instanceMatrix * wp;
+         #endif
+         wp = modelMatrix * wp;
+         vWorldPos = wp.xyz;
+         vWorldNorm = normalize(mat3(modelMatrix) * objectNormal);`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         uniform float uStripePeriod;
+         uniform float uDirection;
+         varying vec3 vWorldPos;
+         varying vec3 vWorldNorm;`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `
+         vec3 n = abs(vWorldNorm);
+         vec2 triUV;
+         if (uDirection < 0.5) {
+           // Полосы идут вдоль глубины Z (чередуются по X; на боковых стенках X идут вертикально по Y)
+           if (n.x > 0.72) {
+             triUV = vec2(vWorldPos.z / uStripePeriod, vWorldPos.y / uStripePeriod);
+           } else {
+             triUV = vec2((vWorldPos.x + 1.35) / uStripePeriod, vWorldPos.z / uStripePeriod);
+           }
+         } else {
+           // Полосы идут поперёк (чередуются по Z; на передней и задней стенках идут вертикально по Y)
+           if (n.z > 0.72) {
+             triUV = vec2((vWorldPos.x + 1.35) / uStripePeriod, vWorldPos.y / uStripePeriod);
+           } else {
+             triUV = vec2((vWorldPos.z + 0.75) / uStripePeriod, vWorldPos.x / uStripePeriod);
+           }
+         }
+         vec4 sampledDiffuseColor = texture2D(map, triUV);
+         diffuseColor *= sampledDiffuseColor;
+        `
+      );
+  };
+
+  // Функция создания мягкой, гладко скруглённой подушки/блока дивана (без острых углов и без горизонтальной полоски-канта)
+  function createSmoothCushionBlock(width, height, depth, radiusXZ, bevelTop, bevelBottom, topDome) {
+    const segX = Math.max(24, Math.round(width * 36));
+    const segY = 20;
+    const segZ = Math.max(24, Math.round(depth * 36));
+
+    const geo = new THREE.BoxGeometry(width, height, depth, segX, segY, segZ);
+    const pos = geo.attributes.position;
+    const halfW = width / 2;
+    const halfH = height / 2;
+    const halfD = depth / 2;
+
+    const rXZ = Math.min(radiusXZ, halfW * 0.45, halfD * 0.45);
+    const innerW = halfW - rXZ;
+    const innerD = halfD - rXZ;
+
+    const bTop = Math.min(bevelTop, halfH * 0.48);
+    const bBot = Math.min(bevelBottom, halfH * 0.45);
+
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i);
+      let y = pos.getY(i);
+      let z = pos.getZ(i);
+
+      // 1. Мягкое скругление углов в плане (XZ)
+      const cx = Math.max(-innerW, Math.min(innerW, x));
+      const cz = Math.max(-innerD, Math.min(innerD, z));
+      let dx = x - cx;
+      let dz = z - cz;
+      const distXZ = Math.hypot(dx, dz);
+
+      if (distXZ > 1e-6) {
+        // Суперэллиптическое плавное скругление
+        const nx = dx / rXZ;
+        const nz = dz / rXZ;
+        const len = Math.hypot(nx, nz);
+        if (len > 1e-6) {
+          x = cx + (nx / len) * rXZ;
+          z = cz + (nz / len) * rXZ;
+        }
+      }
+
+      // Расстояние от края периметра внутрь (0 на внешнем контуре, >= rXZ в центре)
+      const edgeDist = rXZ - Math.hypot(x - cx, z - cz);
+
+      // 2. Плавное скругление верхней и нижней кромок (фаска-пухлость)
+      let inset = 0;
+      if (y > halfH - bTop) {
+        const t = (y - (halfH - bTop)) / bTop; // 0..1
+        const profile = Math.sqrt(Math.max(0, 1 - t * t));
+        inset = bTop * (1 - profile);
+      } else if (y < -halfH + bBot) {
+        const t = ((-halfH + bBot) - y) / bBot; // 0..1
+        const profile = Math.sqrt(Math.max(0, 1 - t * t));
+        inset = bBot * (1 - profile);
+      }
+
+      if (inset > 0) {
+        // Сдвигаем точку к внутреннему ядру по направлению к (cx, cz)
+        const vx = x - cx;
+        const vz = z - cz;
+        const vLen = Math.hypot(vx, vz);
+        if (vLen > 1e-6) {
+          const newLen = Math.max(0, vLen - inset);
+          x = cx + (vx / vLen) * newLen;
+          z = cz + (vz / vLen) * newLen;
+        }
+      }
+
+      // 3. Лёгкая мягкая выпуклость верхней поверхности (эффект набивки)
+      if (y > 0 && topDome > 0) {
+        const normX = x / halfW;
+        const normZ = z / halfD;
+        const domeFactor = Math.max(0, 1 - normX * normX) * Math.max(0, 1 - normZ * normZ);
+        const topWeight = Math.max(0, y / halfH);
+        y += topDome * Math.pow(domeFactor, 0.65) * topWeight;
+      }
+
+      // 4. Небольшая пухлость боковин в средней части высоты
+      const midBulge = 0.008 * (1 - Math.pow(y / halfH, 2));
+      if (midBulge > 0) {
+        const vx = x - cx;
+        const vz = z - cz;
+        const vLen = Math.hypot(vx, vz);
+        if (vLen > 1e-6) {
+          x += (vx / vLen) * midBulge;
+          z += (vz / vLen) * midBulge;
+        }
+      }
+
+      pos.setXYZ(i, x, y, z);
+    }
+
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  const sofaGroup = new THREE.Group();
+  scene.add(sofaGroup);
+
+  // Габариты по схеме пользователя:
+  // Общая ширина: 270 см (от X = -1.35 до X = +1.35)
+  // Задняя линия спинки: Z = -0.75
+  // Левый блок: ширина 150 см (X: -1.35 .. +0.15), глубина 100 см (Z: -0.75 .. +0.25)
+  // Правый блок: ширина 120 см (X: +0.15 .. +1.35), глубина 150 см (Z: -0.75 .. +0.75)
+
+  const seatH = 0.41;
+  const backH = 0.68;
+  const backThickness = 0.25;
+
+  // 1. Левое сиденье (150 × 100 см) — сплошное мягкое скругление без горизонтального канта
+  const leftSeatGeo = createSmoothCushionBlock(1.496, seatH, 1.00, 0.14, 0.065, 0.035, 0.022);
+  const leftSeat = new THREE.Mesh(leftSeatGeo, fabricMaterial);
+  leftSeat.position.set(-0.60, seatH / 2, -0.25);
+  leftSeat.castShadow = true;
+  leftSeat.receiveShadow = true;
+  sofaGroup.add(leftSeat);
+
+  // 2. Правое сиденье (120 × 150 см) — сплошное мягкое скругление без горизонтального канта
+  const rightSeatGeo = createSmoothCushionBlock(1.196, seatH, 1.50, 0.14, 0.065, 0.035, 0.022);
+  const rightSeat = new THREE.Mesh(rightSeatGeo, fabricMaterial);
+  rightSeat.position.set(0.75, seatH / 2, 0.0);
+  rightSeat.castShadow = true;
+  rightSeat.receiveShadow = true;
+  sofaGroup.add(rightSeat);
+
+  // 3. Спинка левого модуля (укороченная слева как на фото, длина 118 см, оставляет открытый выступ 32 см слева)
+  const leftBackW = 1.18;
+  const backPartH = backH - seatH + 0.04; // с небольшим заходом вниз для плотной посадки
+  const leftBackGeo = createSmoothCushionBlock(leftBackW, backPartH, backThickness, 0.09, 0.055, 0.03, 0.01);
+  const leftBack = new THREE.Mesh(leftBackGeo, fabricMaterial);
+  // Правый край левой спинки примыкает к X = +0.148
+  leftBack.position.set(0.148 - leftBackW / 2, seatH - 0.04 + backPartH / 2, -0.75 + backThickness / 2);
+  leftBack.castShadow = true;
+  leftBack.receiveShadow = true;
+  sofaGroup.add(leftBack);
+
+  // 4. Спинка правого модуля (на всю ширину 120 см правого блока)
+  const rightBackW = 1.196;
+  const rightBackGeo = createSmoothCushionBlock(rightBackW, backPartH, backThickness, 0.09, 0.055, 0.03, 0.01);
+  const rightBack = new THREE.Mesh(rightBackGeo, fabricMaterial);
+  rightBack.position.set(0.75, seatH - 0.04 + backPartH / 2, -0.75 + backThickness / 2);
+  rightBack.castShadow = true;
+  rightBack.receiveShadow = true;
+  sofaGroup.add(rightBack);
+
+  // 5. Правый подлокотник (идёт от задней спинки вперёд, оставляя открытый передний край сиденья как на фото)
+  const armDepth = 0.86;
+  const armThick = 0.25;
+  const armGeo = createSmoothCushionBlock(armThick, backPartH, armDepth, 0.09, 0.055, 0.03, 0.01);
+  const rightArm = new THREE.Mesh(armGeo, fabricMaterial);
+  rightArm.position.set(1.348 - armThick / 2, seatH - 0.04 + backPartH / 2, -0.75 + backThickness - 0.02 + armDepth / 2);
+  rightArm.castShadow = true;
+  rightArm.receiveShadow = true;
+  sofaGroup.add(rightArm);
+
+  // Размерные линии в 3D
+  const dimLinesGroup = new THREE.Group();
+  scene.add(dimLinesGroup);
+
+  function addDimLine(p1, p2, colorHex) {
+    const mat = new THREE.LineBasicMaterial({ color: colorHex });
+    const pts = [new THREE.Vector3(...p1), new THREE.Vector3(...p2)];
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const line = new THREE.Line(geo, mat);
+    dimLinesGroup.add(line);
+
+    const dotGeo = new THREE.SphereGeometry(0.018, 12, 12);
+    const dotMat = new THREE.MeshBasicMaterial({ color: colorHex });
+    const d1 = new THREE.Mesh(dotGeo, dotMat);
+    d1.position.set(...p1);
+    const d2 = new THREE.Mesh(dotGeo, dotMat);
+    d2.position.set(...p2);
+    dimLinesGroup.add(d1, d2);
+  }
+
+  // Линия общей ширины 270 см сзади
+  addDimLine([-1.35, 0.01, -0.92], [1.35, 0.01, -0.92], 0x162436);
+  // Линия левого блока 150 см спереди
+  addDimLine([-1.35, 0.01, 0.38], [0.15, 0.01, 0.38], 0x162436);
+  // Линия глубины левого 100 см слева
+  addDimLine([-1.50, 0.01, -0.75], [-1.50, 0.01, 0.25], 0x0f766e);
+  // Линия правого блока 120 см спереди
+  addDimLine([0.15, 0.01, 0.90], [1.35, 0.01, 0.90], 0x162436);
+  // Линия глубины правого 150 см справа
+  addDimLine([1.50, 0.01, -0.75], [1.50, 0.01, 0.75], 0x0f766e);
+
+  // 3D точки для привязки HTML-плашек
+  const labelAnchors = [
+    { el: document.getElementById('lbl-total-w'), pos: new THREE.Vector3(0, 0.06, -0.92) },
+    { el: document.getElementById('lbl-left-w'),  pos: new THREE.Vector3(-0.60, 0.06, 0.38) },
+    { el: document.getElementById('lbl-left-d'),  pos: new THREE.Vector3(-1.50, 0.06, -0.25) },
+    { el: document.getElementById('lbl-right-w'), pos: new THREE.Vector3(0.75, 0.06, 0.90) },
+    { el: document.getElementById('lbl-right-d'), pos: new THREE.Vector3(1.50, 0.06, 0.0) }
+  ];
+
+  let showDims = true;
+
+  function updateLabels() {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    for (const item of labelAnchors) {
+      if (!showDims) {
+        item.el.classList.add('hidden');
+        continue;
+      }
+      const projected = item.pos.clone().project(camera);
+      if (projected.z > 1) {
+        item.el.classList.add('hidden');
+      } else {
+        item.el.classList.remove('hidden');
+        const x = (projected.x * 0.5 + 0.5) * w;
+        const y = (-projected.y * 0.5 + 0.5) * h;
+        item.el.style.left = x + 'px';
+        item.el.style.top = y + 'px';
+      }
+    }
+  }
+
+  // Управление шириной полоски
+  const slider = document.getElementById('stripeSlider');
+  const valBadge = document.getElementById('stripeVal');
+  const presetBtns = document.querySelectorAll('.preset-btn');
+  const statsText = document.getElementById('statsText');
+
+  function setStripeWidth(cm) {
+    stripeWidthMeters = cm / 100.0;
+    valBadge.textContent = cm.toFixed(1) + ' см';
+    slider.value = cm;
+
+    presetBtns.forEach(btn => {
+      btn.classList.toggle('active', parseFloat(btn.dataset.w) === cm);
+    });
+
+    if (fabricMaterial.userData.shader) {
+      fabricMaterial.userData.shader.uniforms.uStripePeriod.value = stripeWidthMeters * 2.0;
+    }
+
+    const totalStripes = Math.round(270 / cm);
+    const leftDepthStripes = Math.round(100 / cm);
+    const rightDepthStripes = Math.round(150 / cm);
+
+    document.getElementById('lbl-total-w').textContent = `Общая ширина: 270 см (${totalStripes} полос)`;
+    document.getElementById('lbl-left-d').textContent = `Глубина левого: 100 см (${leftDepthStripes} полос)`;
+    document.getElementById('lbl-right-d').textContent = `Глубина правого: 150 см (${rightDepthStripes} полос)`;
+    statsText.innerHTML = `Масштаб 1:1 • Ширина полоски: <b>${cm.toFixed(1)} см</b> • На 270 см укладывается <b>${totalStripes}</b> полос`;
+  }
+
+  presetBtns.forEach(btn => {
+    btn.addEventListener('click', () => setStripeWidth(parseFloat(btn.dataset.w)));
+  });
+
+  slider.addEventListener('input', (e) => {
+    setStripeWidth(parseFloat(e.target.value));
+  });
+
+  // Направление полосы
+  const btnAlong = document.getElementById('dirAlong');
+  const btnAcross = document.getElementById('dirAcross');
+
+  btnAlong.addEventListener('click', () => {
+    stripeDirection = 'along';
+    btnAlong.classList.add('active');
+    btnAcross.classList.remove('active');
+    if (fabricMaterial.userData.shader) {
+      fabricMaterial.userData.shader.uniforms.uDirection.value = 0.0;
+    }
+  });
+
+  btnAcross.addEventListener('click', () => {
+    stripeDirection = 'across';
+    btnAcross.classList.add('active');
+    btnAlong.classList.remove('active');
+    if (fabricMaterial.userData.shader) {
+      fabricMaterial.userData.shader.uniforms.uDirection.value = 1.0;
+    }
+  });
+
+  // Ракурсы камеры
+  const viewBtns = [
+    document.getElementById('viewPhoto'),
+    document.getElementById('viewTop'),
+    document.getElementById('viewFront'),
+    document.getElementById('viewSide')
+  ];
+
+  function setActiveViewBtn(activeBtn) {
+    viewBtns.forEach(b => b.classList.toggle('active', b === activeBtn));
+  }
+
+  function setCameraView(pos, target) {
+    camera.position.set(...pos);
+    controls.target.set(...target);
+    controls.update();
+  }
+
+  document.getElementById('viewPhoto').addEventListener('click', (e) => {
+    setActiveViewBtn(e.target);
+    setCameraView([-2.35, 1.95, 2.85], [0.0, 0.28, -0.05]);
+  });
+
+  document.getElementById('viewTop').addEventListener('click', (e) => {
+    setActiveViewBtn(e.target);
+    setCameraView([0, 4.4, 0.01], [0, 0.25, 0]);
+  });
+
+  document.getElementById('viewFront').addEventListener('click', (e) => {
+    setActiveViewBtn(e.target);
+    setCameraView([0, 1.15, 3.8], [0, 0.32, 0]);
+  });
+
+  document.getElementById('viewSide').addEventListener('click', (e) => {
+    setActiveViewBtn(e.target);
+    setCameraView([-3.9, 1.25, 0], [0, 0.32, 0]);
+  });
+
+  // Переключатель надписей размеров
+  const toggleDimsBtn = document.getElementById('toggleDims');
+  toggleDimsBtn.addEventListener('click', () => {
+    showDims = !showDims;
+    dimLinesGroup.visible = showDims;
+    toggleDimsBtn.textContent = showDims ? 'Размеры: ВКЛ' : 'Размеры: ВЫКЛ';
+    toggleDimsBtn.classList.toggle('active', showDims);
+    updateLabels();
+  });
+
+  // Переключатель сетки пола
+  const toggleGridBtn = document.getElementById('toggleGrid');
+  let showGrid = true;
+  toggleGridBtn.addEventListener('click', () => {
+    showGrid = !showGrid;
+    gridHelper.visible = showGrid;
+    toggleGridBtn.textContent = showGrid ? 'Сетка: ВКЛ' : 'Сетка: ВЫКЛ';
+    toggleGridBtn.classList.toggle('active', showGrid);
+  });
+
+  // Начальный ракурс как на фото
+  setCameraView([-2.35, 1.95, 2.85], [0.0, 0.28, -0.05]);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    updateLabels();
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>
